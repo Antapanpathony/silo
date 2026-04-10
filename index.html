@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>First Strike - RTS Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        #gameContainer {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #gameCanvas {
+            flex: 1;
+            display: block;
+            background: #000;
+        }
+
+        #ui {
+            width: 300px;
+            background: #2a2a2a;
+            border-left: 2px solid #00ff00;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .section {
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #00ff00;
+        }
+
+        .section h3 {
+            color: #00ff00;
+            font-size: 14px;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .stat {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            margin: 4px 0;
+        }
+
+        .stat-label {
+            color: #aaa;
+        }
+
+        .stat-value {
+            color: #00ff00;
+            font-weight: bold;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #1a1a1a;
+            border: 1px solid #00ff00;
+            margin: 5px 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #00ff00;
+            transition: width 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: #000;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            flex: 1;
+            min-width: 80px;
+            padding: 8px;
+            background: #00ff00;
+            color: #000;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 11px;
+            transition: background 0.2s;
+        }
+
+        button:hover:not(:disabled) {
+            background: #00dd00;
+        }
+
+        button:disabled {
+            background: #666;
+            color: #999;
+            cursor: not-allowed;
+        }
+
+        .warning {
+            color: #ff4444;
+        }
+
+        .success {
+            color: #44ff44;
+        }
+
+        .ai-status {
+            font-size: 11px;
+            color: #ff6666;
+            margin-top: 5px;
+        }
+
+        #gameOver {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            padding: 30px;
+            border: 3px solid #00ff00;
+            text-align: center;
+            z-index: 1000;
+            display: none;
+            min-width: 300px;
+        }
+
+        #gameOver h1 {
+            font-size: 32px;
+            margin-bottom: 20px;
+        }
+
+        #gameOver p {
+            margin: 10px 0;
+            font-size: 14px;
+        }
+
+        #gameOver button {
+            margin-top: 20px;
+            width: 150px;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        <div id="ui">
+            <div class="section">
+                <h3>NATO Base</h3>
+                <div class="stat">
+                    <span class="stat-label">Budget:</span>
+                    <span class="stat-value" id="playerBudget">5000</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Materials:</span>
+                    <span class="stat-value" id="playerMaterials">1000</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Silos:</span>
+                    <span class="stat-value" id="playerSilos">1</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Missiles:</span>
+                    <span class="stat-value" id="playerMissiles">5</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Launch Cap:</span>
+                    <span class="stat-value" id="playerLaunchCap">1</span>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>Soviet Base</h3>
+                <div class="stat">
+                    <span class="stat-label">Silos:</span>
+                    <span class="stat-value" id="aiSilos">1</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Missiles:</span>
+                    <span class="stat-value" id="aiMissiles">5</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Launch Cap:</span>
+                    <span class="stat-value" id="aiLaunchCap">1</span>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>Global Tension</h3>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="tensionBar" style="width: 0%">0%</div>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Tension Level:</span>
+                    <span class="stat-value" id="tensionValue">0%</span>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>Build & Research</h3>
+                <div class="button-group">
+                    <button id="buildSiloBtn" onclick="game.buildSilo()">Build Silo (500)</button>
+                </div>
+                <div class="button-group">
+                    <button id="researchBtn" onclick="game.researchMissileTier()">Research Tier 2 (2000)</button>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>Actions</h3>
+                <div class="stat">
+                    <span class="stat-label">Income/s:</span>
+                    <span class="stat-value" id="playerIncome">50</span>
+                </div>
+                <p style="font-size: 11px; color: #aaa; margin: 8px 0;">Click on enemy base to launch ICBM. Hover over units for info.</p>
+            </div>
+
+            <div class="section">
+                <h3>AI Status</h3>
+                <div class="ai-status" id="aiStatus">AI: Active</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="gameOver">
+        <h1 id="gameOverTitle">GAME OVER</h1>
+        <p id="gameOverMsg">You have won!</p>
+        <p id="gameOverDetails"></p>
+        <button onclick="location.reload()">Play Again</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Responsive canvas
+        function resizeCanvas() {
+            const uiWidth = 300;
+            canvas.width = window.innerWidth - uiWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Game constants
+        const FACTION = {
+            PLAYER: 'NATO',
+            AI: 'Soviet'
+        };
+
+        const MAP_WIDTH = 2000;
+        const MAP_HEIGHT = 1000;
+
+        // Game state
+        const game = {
+            time: 0,
+            paused: false,
+            gameOver: false,
+            winner: null,
+
+            player: {
+                faction: FACTION.PLAYER,
+                base: { x: 200, y: 500, width: 100, height: 80 },
+                budget: 5000,
+                materials: 1000,
+                silos: 1,
+                missiles: 5,
+                missileCapacity: 10,
+                launchCapacity: 1,
+                missileTier: 1,
+                income: 50,
+                incomePerSecond: 50,
+                incomeTick: 0
+            },
+
+            ai: {
+                faction: FACTION.AI,
+                base: { x: 1700, y: 500, width: 100, height: 80 },
+                budget: 5000,
+                materials: 1000,
+                silos: 1,
+                missiles: 5,
+                missileCapacity: 10,
+                launchCapacity: 1,
+                missileTier: 1,
+                income: 50,
+                incomePerSecond: 50,
+                incomeTick: 0,
+                actionCooldown: 0,
+                actionInterval: 3000
+            },
+
+            tension: 0,
+            selectedMissileCount: 0,
+            hoveredObject: null,
+
+            buildSilo: function() {
+                if (this.player.budget >= 500) {
+                    this.player.budget -= 500;
+                    this.player.silos += 1;
+                    this.player.missileCapacity += 10;
+                    this.tension = Math.min(100, this.tension + 3);
+                } else {
+                    console.log('Not enough budget for silo');
+                }
+            },
+
+            researchMissileTier: function() {
+                if (this.player.budget >= 2000) {
+                    this.player.budget -= 2000;
+                    this.player.missileTier += 1;
+                    this.player.launchCapacity = Math.min(5, this.player.launchCapacity + 1);
+                    this.tension = Math.min(100, this.tension + 5);
+                } else {
+                    console.log('Not enough budget for research');
+                }
+            },
+
+            launchMissiles: function(targetFaction, count) {
+                if (targetFaction === this.ai) {
+                    const launchCount = Math.min(count, this.player.launchCapacity, this.player.missiles);
+                    if (launchCount > 0) {
+                        this.player.missiles -= launchCount;
+                        this.tension = Math.min(100, this.tension + launchCount * 8);
+
+                        for (let i = 0; i < launchCount; i++) {
+                            const missile = {
+                                x: this.player.base.x + 50,
+                                y: this.player.base.y + 40,
+                                targetX: this.ai.base.x + 50,
+                                targetY: this.ai.base.y + 40,
+                                speed: 3,
+                                faction: FACTION.PLAYER,
+                                tier: this.player.missileTier,
+                                hit: false
+                            };
+                            missiles.push(missile);
+                        }
+                    }
+                }
+            },
+
+            aiAction: function() {
+                if (this.ai.actionCooldown > 0) return;
+
+                const rand = Math.random();
+
+                // Decision tree
+                if (rand < 0.3 && this.ai.budget >= 500) {
+                    // Build silo
+                    this.ai.budget -= 500;
+                    this.ai.silos += 1;
+                    this.ai.missileCapacity += 10;
+                    this.tension = Math.min(100, this.tension + 3);
+                    this.updateAIStatus('Building silo');
+                } else if (rand < 0.5 && this.ai.budget >= 2000 && this.ai.missileTier < 3) {
+                    // Research
+                    this.ai.budget -= 2000;
+                    this.ai.missileTier += 1;
+                    this.ai.launchCapacity = Math.min(5, this.ai.launchCapacity + 1);
+                    this.tension = Math.min(100, this.tension + 5);
+                    this.updateAIStatus('Researching Tier ' + this.ai.missileTier);
+                } else if (rand < 0.8 && this.ai.missiles > 0 && this.tension < 80) {
+                    // Launch missiles
+                    const count = Math.min(Math.floor(this.ai.missiles * 0.3), this.ai.launchCapacity);
+                    if (count > 0) {
+                        this.ai.missiles -= count;
+                        this.tension = Math.min(100, this.tension + count * 8);
+                        for (let i = 0; i < count; i++) {
+                            const missile = {
+                                x: this.ai.base.x + 50,
+                                y: this.ai.base.y + 40,
+                                targetX: this.player.base.x + 50,
+                                targetY: this.player.base.y + 40,
+                                speed: 3,
+                                faction: FACTION.AI,
+                                tier: this.ai.missileTier,
+                                hit: false
+                            };
+                            missiles.push(missile);
+                        }
+                        this.updateAIStatus('Launching ' + count + ' missiles');
+                    }
+                }
+
+                this.ai.actionCooldown = this.ai.actionInterval;
+            },
+
+            updateAIStatus: function(msg) {
+                document.getElementById('aiStatus').textContent = 'AI: ' + msg;
+            },
+
+            update: function(dt) {
+                if (this.gameOver) return;
+
+                this.time += dt;
+
+                // Income
+                this.player.incomeTick += dt;
+                if (this.player.incomeTick >= 1000) {
+                    this.player.budget += this.player.incomePerSecond;
+                    this.player.materials += this.player.incomePerSecond * 0.5;
+                    this.player.incomeTick = 0;
+                }
+
+                this.ai.incomeTick += dt;
+                if (this.ai.incomeTick >= 1000) {
+                    this.ai.budget += this.ai.incomePerSecond;
+                    this.ai.materials += this.ai.incomePerSecond * 0.5;
+                    this.ai.incomeTick = 0;
+                }
+
+                // Missile regeneration
+                if (this.player.missiles < this.player.missileCapacity) {
+                    this.player.missiles += 0.02 * dt / 10;
+                }
+                if (this.ai.missiles < this.ai.missileCapacity) {
+                    this.ai.missiles += 0.02 * dt / 10;
+                }
+
+                // Tension decay
+                this.tension = Math.max(0, this.tension - 0.02 * dt / 10);
+
+                // AI actions
+                this.ai.actionCooldown -= dt;
+                if (this.ai.actionCooldown <= 0) {
+                    this.aiAction();
+                }
+
+                // Update missiles
+                for (let i = missiles.length - 1; i >= 0; i--) {
+                    const m = missiles[i];
+                    const dx = m.targetX - m.x;
+                    const dy = m.targetY - m.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < 10) {
+                        // Hit!
+                        m.hit = true;
+                        const damage = 5 + m.tier * 3;
+                        const target = m.faction === FACTION.PLAYER ? this.ai : this.player;
+                        target.missiles = Math.max(0, target.missiles - damage);
+                        target.silos = Math.max(0, target.silos - 1);
+
+                        // Create explosion effect
+                        explosions.push({
+                            x: m.targetX,
+                            y: m.targetY,
+                            radius: 0,
+                            maxRadius: 40,
+                            life: 0,
+                            maxLife: 500
+                        });
+
+                        missiles.splice(i, 1);
+                    } else {
+                        m.x += (dx / dist) * m.speed;
+                        m.y += (dy / dist) * m.speed;
+                    }
+                }
+
+                // Update explosions
+                for (let i = explosions.length - 1; i >= 0; i--) {
+                    const e = explosions[i];
+                    e.life += dt;
+                    e.radius = (e.life / e.maxLife) * e.maxRadius;
+                    if (e.life >= e.maxLife) {
+                        explosions.splice(i, 1);
+                    }
+                }
+
+                // Check win/lose conditions
+                if (this.player.silos <= 0 && this.player.launchCapacity <= 0) {
+                    this.endGame(false, 'Soviet forces eliminated your launch capacity!');
+                } else if (this.ai.silos <= 0 && this.ai.launchCapacity <= 0) {
+                    this.endGame(true, 'NATO has secured victory! Soviet forces neutralized.');
+                } else if (this.tension >= 100) {
+                    this.endGame(false, 'Global Tension reached 100%! Mutual Assured Destruction!');
+                }
+            },
+
+            endGame: function(playerWon, msg) {
+                this.gameOver = true;
+                document.getElementById('gameOver').style.display = 'block';
+                document.getElementById('gameOverTitle').textContent = playerWon ? '🎖️ VICTORY' : '💥 DEFEAT';
+                document.getElementById('gameOverMsg').textContent = msg;
+                document.getElementById('gameOverDetails').textContent =
+                    'NATO: ' + this.player.silos + ' silos, ' + Math.floor(this.player.missiles) + ' missiles\n' +
+                    'Soviet: ' + this.ai.silos + ' silos, ' + Math.floor(this.ai.missiles) + ' missiles\n' +
+                    'Tension: ' + this.tension.toFixed(1) + '%';
+            },
+
+            render: function() {
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Grid
+                ctx.strokeStyle = '#1a3a1a';
+                ctx.lineWidth = 1;
+                for (let x = 0; x < MAP_WIDTH; x += 100) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, MAP_HEIGHT);
+                    ctx.stroke();
+                }
+                for (let y = 0; y < MAP_HEIGHT; y += 100) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(MAP_WIDTH, y);
+                    ctx.stroke();
+                }
+
+                // Player base
+                const pb = this.player.base;
+                ctx.fillStyle = '#0066ff';
+                ctx.fillRect(pb.x, pb.y, pb.width, pb.height);
+                ctx.strokeStyle = '#00ff00';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(pb.x, pb.y, pb.width, pb.height);
+                ctx.fillStyle = '#00ff00';
+                ctx.font = 'bold 12px Arial';
+                ctx.fillText('NATO', pb.x + 5, pb.y - 5);
+
+                // AI base
+                const ab = this.ai.base;
+                ctx.fillStyle = '#ff3333';
+                ctx.fillRect(ab.x, ab.y, ab.width, ab.height);
+                ctx.strokeStyle = '#ff6666';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(ab.x, ab.y, ab.width, ab.height);
+                ctx.fillStyle = '#ff6666';
+                ctx.fillText('SOVIET', ab.x + 5, ab.y - 5);
+
+                // Missiles
+                ctx.fillStyle = '#ffff00';
+                for (let m of missiles) {
+                    ctx.beginPath();
+                    ctx.arc(m.x, m.y, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Explosions
+                for (let e of explosions) {
+                    const alpha = 1 - (e.life / e.maxLife);
+                    ctx.fillStyle = `rgba(255, 150, 0, ${alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Update UI
+                document.getElementById('playerBudget').textContent = Math.floor(this.player.budget);
+                document.getElementById('playerMaterials').textContent = Math.floor(this.player.materials);
+                document.getElementById('playerSilos').textContent = this.player.silos;
+                document.getElementById('playerMissiles').textContent = Math.floor(this.player.missiles);
+                document.getElementById('playerLaunchCap').textContent = this.player.launchCapacity;
+                document.getElementById('playerIncome').textContent = this.player.incomePerSecond;
+
+                document.getElementById('aiSilos').textContent = this.ai.silos;
+                document.getElementById('aiMissiles').textContent = Math.floor(this.ai.missiles);
+                document.getElementById('aiLaunchCap').textContent = this.ai.launchCapacity;
+
+                document.getElementById('tensionValue').textContent = this.tension.toFixed(1) + '%';
+                document.getElementById('tensionBar').style.width = this.tension + '%';
+
+                // Button states
+                document.getElementById('buildSiloBtn').disabled = this.player.budget < 500;
+                document.getElementById('researchBtn').disabled = this.player.budget < 2000 || this.player.missileTier >= 3;
+            }
+        };
+
+        // Game objects
+        let missiles = [];
+        let explosions = [];
+
+        // Input handling
+        canvas.addEventListener('click', (e) => {
+            if (game.gameOver) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            const ab = game.ai.base;
+            if (x >= ab.x && x <= ab.x + ab.width && y >= ab.y && y <= ab.y + ab.height) {
+                game.launchMissiles(game.ai, 1);
+            }
+        });
+
+        // Game loop
+        let lastTime = 0;
+        function gameLoop(currentTime) {
+            if (!lastTime) lastTime = currentTime;
+            const dt = Math.min(currentTime - lastTime, 50);
+            lastTime = currentTime;
+
+            game.update(dt);
+            game.render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start game
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>

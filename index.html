@@ -260,18 +260,20 @@
             const uiWidth = 300;
             canvas.width = window.innerWidth - uiWidth;
             canvas.height = window.innerHeight;
+            // Reposition bases whenever canvas resizes
+            if (game) {
+                game.player.base.x = Math.floor(canvas.width * 0.1);
+                game.player.base.y = Math.floor(canvas.height / 2 - 40);
+                game.ai.base.x = Math.floor(canvas.width * 0.85);
+                game.ai.base.y = Math.floor(canvas.height / 2 - 40);
+            }
         }
-        resizeCanvas();
-        window.addEventListener('resize', resizeCanvas);
 
         // Game constants
         const FACTION = {
             PLAYER: 'NATO',
             AI: 'Soviet'
         };
-
-        const MAP_WIDTH = 2000;
-        const MAP_HEIGHT = 1000;
 
         // Game state
         const game = {
@@ -282,7 +284,7 @@
 
             player: {
                 faction: FACTION.PLAYER,
-                base: { x: 200, y: 500, width: 100, height: 80 },
+                base: { x: 150, y: 300, width: 100, height: 80 },
                 budget: 5000,
                 materials: 1000,
                 silos: 1,
@@ -297,7 +299,7 @@
 
             ai: {
                 faction: FACTION.AI,
-                base: { x: 1700, y: 500, width: 100, height: 80 },
+                base: { x: 900, y: 300, width: 100, height: 80 },
                 budget: 5000,
                 materials: 1000,
                 silos: 1,
@@ -621,7 +623,9 @@
             requestAnimationFrame(gameLoop);
         }
 
-        // Start game
+        // Position bases now that game object exists, then start
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
         requestAnimationFrame(gameLoop);
     </script>
 </body>

@@ -76,10 +76,10 @@ button:disabled { background:#444; color:#888; cursor:not-allowed; }
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 
-// Size canvas to fill its flex area
+// Size canvas explicitly; UI panel is 260px wide
 function resize() {
-  canvas.width  = canvas.clientWidth  || (window.innerWidth - 260);
-  canvas.height = canvas.clientHeight || window.innerHeight;
+  canvas.width  = window.innerWidth - 260;
+  canvas.height = window.innerHeight;
 }
 resize();
 window.addEventListener('resize', resize);
